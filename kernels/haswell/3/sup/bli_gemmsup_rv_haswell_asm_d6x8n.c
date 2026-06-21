@@ -33,6 +33,12 @@
 
 */
 
+// This avoids a known issue with GCC15+ ("error: bp cannot be used in asm here", #845).
+// Make sure the compiler isn't clang since it also confusingly defines __GNUC__
+#if !defined(__clang__) && defined(__GNUC__) && __GNUC__ >= 15
+#pragma GCC optimize("-fno-tree-vectorize")
+#endif
+
 #include "blis.h"
 
 #define BLIS_ASM_SYNTAX_ATT
@@ -89,14 +95,18 @@ void bli_dgemmsup_rv_haswell_asm_6x8n
              dim_t      n0,
              dim_t      k0,
        const void*      alpha,
-       const void*      a, inc_t rs_a0, inc_t cs_a0,
-       const void*      b, inc_t rs_b0, inc_t cs_b0,
+       const void*      a0, inc_t rs_a0, inc_t cs_a0,
+       const void*      b0, inc_t rs_b0, inc_t cs_b0,
        const void*      beta,
-             void*      c, inc_t rs_c0, inc_t cs_c0,
+             void*      c0, inc_t rs_c0, inc_t cs_c0,
        const auxinfo_t* data,
        const cntx_t*    cntx
      )
 {
+	double *a = (double *)a0;
+	double *b = (double *)b0;
+	double *c = (double *)c0;
+
 	uint64_t m_left = m0 % 6;
 
 	// First check whether this is a edge case in the m dimension. If so,
@@ -955,10 +965,10 @@ void bli_dgemmsup_rv_haswell_asm_5x8n
              dim_t      n0,
              dim_t      k0,
        const void*      alpha,
-       const void*      a, inc_t rs_a0, inc_t cs_a0,
-       const void*      b, inc_t rs_b0, inc_t cs_b0,
+       const void*      a0, inc_t rs_a0, inc_t cs_a0,
+       const void*      b0, inc_t rs_b0, inc_t cs_b0,
        const void*      beta,
-             void*      c, inc_t rs_c0, inc_t cs_c0,
+             void*      c0, inc_t rs_c0, inc_t cs_c0,
        const auxinfo_t* data,
        const cntx_t*    cntx
      )
@@ -968,6 +978,10 @@ void bli_dgemmsup_rv_haswell_asm_5x8n
 
 	// Typecast local copies of integers in case dim_t and inc_t are a
 	// different size than is expected by load instructions.
+	double *a = (double *)a0;
+	double *b = (double *)b0;
+	double *c = (double *)c0;
+
 	uint64_t k_iter = k0 / 4;
 	uint64_t k_left = k0 % 4;
 
@@ -1703,10 +1717,10 @@ void bli_dgemmsup_rv_haswell_asm_4x8n
              dim_t      n0,
              dim_t      k0,
        const void*      alpha,
-       const void*      a, inc_t rs_a0, inc_t cs_a0,
-       const void*      b, inc_t rs_b0, inc_t cs_b0,
+       const void*      a0, inc_t rs_a0, inc_t cs_a0,
+       const void*      b0, inc_t rs_b0, inc_t cs_b0,
        const void*      beta,
-             void*      c, inc_t rs_c0, inc_t cs_c0,
+             void*      c0, inc_t rs_c0, inc_t cs_c0,
        const auxinfo_t* data,
        const cntx_t*    cntx
      )
@@ -1716,6 +1730,9 @@ void bli_dgemmsup_rv_haswell_asm_4x8n
 
 	// Typecast local copies of integers in case dim_t and inc_t are a
 	// different size than is expected by load instructions.
+	double *a = (double *)a0;
+	double *b = (double *)b0;
+	double *c = (double *)c0;
 	uint64_t k_iter = k0 / 4;
 	uint64_t k_left = k0 % 4;
 
@@ -2351,10 +2368,10 @@ void bli_dgemmsup_rv_haswell_asm_3x8n
              dim_t      n0,
              dim_t      k0,
        const void*      alpha,
-       const void*      a, inc_t rs_a0, inc_t cs_a0,
-       const void*      b, inc_t rs_b0, inc_t cs_b0,
+       const void*      a0, inc_t rs_a0, inc_t cs_a0,
+       const void*      b0, inc_t rs_b0, inc_t cs_b0,
        const void*      beta,
-             void*      c, inc_t rs_c0, inc_t cs_c0,
+             void*      c0, inc_t rs_c0, inc_t cs_c0,
        const auxinfo_t* data,
        const cntx_t*    cntx
      )
@@ -2364,6 +2381,10 @@ void bli_dgemmsup_rv_haswell_asm_3x8n
 
 	// Typecast local copies of integers in case dim_t and inc_t are a
 	// different size than is expected by load instructions.
+	double *a = (double *)a0;
+	double *b = (double *)b0;
+	double *c = (double *)c0;
+
 	uint64_t k_iter = k0 / 4;
 	uint64_t k_left = k0 % 4;
 
@@ -3029,10 +3050,10 @@ void bli_dgemmsup_rv_haswell_asm_2x8n
              dim_t      n0,
              dim_t      k0,
        const void*      alpha,
-       const void*      a, inc_t rs_a0, inc_t cs_a0,
-       const void*      b, inc_t rs_b0, inc_t cs_b0,
+       const void*      a0, inc_t rs_a0, inc_t cs_a0,
+       const void*      b0, inc_t rs_b0, inc_t cs_b0,
        const void*      beta,
-             void*      c, inc_t rs_c0, inc_t cs_c0,
+             void*      c0, inc_t rs_c0, inc_t cs_c0,
        const auxinfo_t* data,
        const cntx_t*    cntx
      )
@@ -3042,6 +3063,10 @@ void bli_dgemmsup_rv_haswell_asm_2x8n
 
 	// Typecast local copies of integers in case dim_t and inc_t are a
 	// different size than is expected by load instructions.
+	double *a = (double *)a0;
+	double *b = (double *)b0;
+	double *c = (double *)c0;
+
 	uint64_t k_iter = k0 / 4;
 	uint64_t k_left = k0 % 4;
 
@@ -3588,10 +3613,10 @@ void bli_dgemmsup_rv_haswell_asm_1x8n
              dim_t      n0,
              dim_t      k0,
        const void*      alpha,
-       const void*      a, inc_t rs_a0, inc_t cs_a0,
-       const void*      b, inc_t rs_b0, inc_t cs_b0,
+       const void*      a0, inc_t rs_a0, inc_t cs_a0,
+       const void*      b0, inc_t rs_b0, inc_t cs_b0,
        const void*      beta,
-             void*      c, inc_t rs_c0, inc_t cs_c0,
+             void*      c0, inc_t rs_c0, inc_t cs_c0,
        const auxinfo_t* data,
        const cntx_t*    cntx
      )
@@ -3601,6 +3626,10 @@ void bli_dgemmsup_rv_haswell_asm_1x8n
 
 	// Typecast local copies of integers in case dim_t and inc_t are a
 	// different size than is expected by load instructions.
+	double *a = (double *)a0;
+	double *b = (double *)b0;
+	double *c = (double *)c0;
+
 	uint64_t k_iter = k0 / 4;
 	uint64_t k_left = k0 % 4;
 

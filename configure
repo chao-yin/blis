@@ -430,7 +430,7 @@ print_usage()
                  STRING. This option may be useful when repackaging
                  custom versions of BLIS by outside organizations.
 
-   -c, --show-config-lists
+   -c, --show-config-list
 
                  Print the config and kernel lists, and kernel-to-config
                  map after they are read from file. This can be useful
@@ -1639,7 +1639,7 @@ get_compiler_version()
 	# The last part ({ read first rest ; echo $first ; }) is a workaround
 	# to OS X's egrep only returning the first match.
 	cc_vendor=$(echo "${vendor_string}" |
-	            grep -oE 'icc|gcc|clang|nvc|emcc|pnacl|IBM|oneAPI|crosstool-NG|GCC' |
+	            grep -oE 'icc|gcc|clang|NVIDIA|emcc|pnacl|IBM|oneAPI|crosstool-NG|GCC' |
 	            { read -r first rest ; echo "${first}"; })
 
 	# AOCC version strings contain both "clang" and "AOCC" substrings, and
@@ -1723,6 +1723,12 @@ get_compiler_version()
 		             | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.?[0-9]*' \
 		             | { read -r first rest ; echo "${first}"; })
 
+	elif [ "${cc_vendor}" = "NVIDIA" ]; then
+
+		cc_version=$(echo "${vendor_string}" \
+		             | grep -oE '[0-9]+\.[0-9]+-[0-9]+' \
+		             | { read -r first rest ; echo "${first}" | tr '-' '.'; })
+
 	else
 
 		cc_version=$(echo "${vendor_string}" \
@@ -1772,7 +1778,7 @@ check_compiler()
 	# Specific:
 	#
 	#   skx: icc 15.0.1+, gcc 6.0+, clang 3.9+
-	#   knl: icc 14.0.1+, gcc 5.0-14, clang 3.9+
+	#   knl: icc 14.0.1+, gcc 5.0-14, clang 3.9+-18
 	#   haswell: any
 	#   sandybridge: any
 	#   penryn: any
@@ -1808,8 +1814,13 @@ check_compiler()
 
 	# Fixme: check on a64fx, neoverse, and others
 
-	# gcc
-	if [[ ${cc_vendor} = gcc ]]; then
+	# nvc
+    if [[ ${cc_vendor} = NVIDIA ]]; then
+        blacklistcc_add "knl"
+    fi
+    
+    # gcc
+    if [[ ${cc_vendor} = gcc ]]; then
 
 		if [[ ${cc_major} -lt 4 ]]; then
 			echoerr_unsupportedcc
@@ -1905,6 +1916,9 @@ check_compiler()
 			fi
 			if [[ ${cc_major} -lt 11 ]]; then
 				blacklistcc_add "armsve"
+			fi
+			if [[ ${cc_major} -ge 19 ]]; then
+				blacklistcc_add "knl"
 			fi
 		fi
 	fi
@@ -2194,7 +2208,7 @@ set_default_version()
 
 		echo "${script_name}: found '${gitdir}' directory; assuming git clone."
 
-		echo "${script_name}: executing: git describe --tags."
+		echo "${script_name}: executing: git describe --tags --exact-match."
 
 		gd_stderr="git_describe_stderr.txt"
 
@@ -2202,7 +2216,7 @@ set_default_version()
 		# followed by a number signifying how many commits have transpired
 		# since the tag, followed by a 'g' and a shortened hash tab. Capture
 		# stderr to a file.
-		git_describe_str=$(git -C "${dist_path}" describe --tags 2> "${gd_stderr}")
+		raw_version_str=$(git -C "${dist_path}" describe --tags --exact-match 2> "${gd_stderr}")
 
 		# Pull in whatever error message was generated, if any, and delete
 		# the file.
@@ -2211,36 +2225,31 @@ set_default_version()
 		# Remove the stderr file.
 		rm -f "${gd_stderr}"
 
-		# If git returned an error, don't do anything.
-		if [ -n "${git_error}" ]; then
-
-			echo "${script_name}: git returned an error: '${git_error}'."
-			echo "${script_name}: using string from unmodified version file."
-
-			# Use what's in the version file as-is.
-			version=$(<"${version_file}")
-		else
-
-			echo "${script_name}: got back ${git_describe_str}."
-
-			# Strip off the commit hash label.
-			new_version_str=$(echo "${git_describe_str}" | cut -d- -f-2)
-
-			echo "${script_name}: truncating to ${new_version_str}."
-
-			# Write the new version string to the version file.
-			#echo "${new_version_str}" > ${version_file}
-
-			# Set the version variable.
-			version="${new_version_str}"
-		fi
 	else
 
-		echo "${script_name}: could not find '${gitdir}' directory; using unmodified version file."
+		git_error=yes
 
-		# Use what's in the version file as-is.
-		version=$(<"${version_file}")
 	fi
+
+	# If git returned an error, don't do anything.
+	if [ -n "${git_error}" ]; then
+
+		echo "${script_name}: using string from unmodified version file."
+		raw_version_str=$(<"${version_file}")
+
+	else
+
+		echo "${script_name}: got back ${new_version_str}."
+
+	fi
+
+	# Strip off the commit hash label or -dev.
+	new_version_str=$(echo "${raw_version_str}" | cut -d- -f-1)
+
+	echo "${script_name}: truncating to ${new_version_str}."
+
+	# Set the version variable.
+	version="${new_version_str}"
 }
 
 select_tool_w_env()
@@ -4387,9 +4396,20 @@ blis_main()
 	fi
 
 
+	# -- Parse the BLIS version into major, minor, and revision ----------------
+
+	version_major=$(echo "${version}" | cut -d. -f1)
+	version_minor=$(echo "${version}" | cut -d. -f2)
+	version_revision=$(echo "${version}" | cut -d. -f3)
+	version_revision=${version_revision:-0}
+
+
 	# -- Instantiate configuration files from templates ------------------------
 
 	add_config_var version
+	add_config_var version_major
+	add_config_var version_minor
+	add_config_var version_revision
 	add_config_var so_version_major
 	add_config_var so_version_minorbuild
 	add_config_var config_name

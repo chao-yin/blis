@@ -6,6 +6,7 @@
 
    Copyright (C) 2014, The University of Texas at Austin
    Copyright (C) 2018-2020, Advanced Micro Devices, Inc.
+   Copyright (C) 2024, Southern Methodist University
 
    Redistribution and use in source and binary forms, with or without
    modification, are permitted provided that the following conditions are
@@ -110,7 +111,7 @@ int bli_gks_finalize( void )
 			if ( gks_id != NULL )
 			{
 				#ifdef BLIS_ENABLE_MEM_TRACING
-				printf( "bli_gks_finalize(): cntx for ind_t %d: ", ( int )ind );
+				printf( "bli_gks_finalize(): cntx for ind_t %d: ", ( int )id );
 				#endif
 
 				bli_cntx_free( gks_id );
