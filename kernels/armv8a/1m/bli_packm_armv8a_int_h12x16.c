@@ -105,7 +105,7 @@ void bli_hpackm_armv8a_int_12x16
             {
                 // No need to use k-loops here.
                 // Simple let complier to expand loops.
-                printf(" inca = 1, lda = %d, \n", mr);
+                // printf(" inca = 1, lda = %d, \n", mr);
                 PRAGMA_UNROLL_4
                 for( dim_t ik = k_iter * 8 + k_left; ik > 0; --ik )
                 {
@@ -121,7 +121,7 @@ void bli_hpackm_armv8a_int_12x16
             }
             else // if ( lda == 1 )
             {
-                printf(" inca = %d, lda = %d\n", k0, 1) ;
+                //printf(" inca = %d, lda = %d\n", k0, 1) ;
                 float16x8_t v0 = (float16x8_t)vdupq_n_u16( 0 );
                 float16x8_t v1 = (float16x8_t)vdupq_n_u16( 0 );
                 float16x8_t v2 = (float16x8_t)vdupq_n_u16( 0 );

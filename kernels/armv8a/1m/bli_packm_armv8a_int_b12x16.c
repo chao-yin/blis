@@ -122,7 +122,6 @@ void bli_bpackm_armv8a_int_12x16
             }
             else // if ( lda == 1 )
             {
-                printf(" inca = %d, lda = %d\n", k0, 1) ;
                 bfloat16x8_t v0 = (bfloat16x8_t)vdupq_n_bf16( 0 );
                 bfloat16x8_t v1 = (bfloat16x8_t)vdupq_n_bf16( 0 );
                 bfloat16x8_t v2 = (bfloat16x8_t)vdupq_n_bf16( 0 );
@@ -275,9 +274,8 @@ void bli_bpackm_armv8a_int_12x16
         } //  end of unitk
         else // if ( !unitk )
         {
-            float32x4_t vkappa = vld1q_dup_f32( (float*)kappa );
-            //bfloat16x8_t vkappa = vld1q_dup_bf16( kappa );
-            //bfloat16x4_t hvkappa = vld1_dup_bf16( kappa );
+            // need to duplicate kappa to bfloat16 vkappa and then covert it to float32  vector.
+            float32x4_t vkappa = vcvt_f32_bf16(vdup_n_bf16(*(bfloat16_t*)kappa));
 
             if ( inca == 1 )
             {
@@ -290,9 +288,11 @@ void bli_bpackm_armv8a_int_12x16
                     bfloat16x4_t hv0 = vld1_bf16( a_loc + 8 );
 
                     // Scale by kappa
+                    // since there is no vmlq_bf16 instrsics in ARM, 
+                    // here we need to convert bfloat16x8_t to float23x4_t and multiply it with kappa
                     float32x4_t v0_low  = (float32x4_t)vcvtq_low_f32_bf16(v0);
                     float32x4_t v0_high = (float32x4_t)vcvtq_high_f32_bf16(v0);
-                    float32x4_t hv0_f32 = (float32x4_t) vcvt_f32_bf16(hv0);
+                    float32x4_t hv0_f32 = (float32x4_t)vcvt_f32_bf16(hv0);
 
                     v0_low  = vmulq_f32( v0_low,  vkappa );
                     v0_high = vmulq_f32( v0_high, vkappa );
@@ -435,19 +435,6 @@ void bli_bpackm_armv8a_int_12x16
                     v11 = vcvtq_low_bf16_f32(v11_low);
                     v11 = vcvtq_high_bf16_f32(v11, v11_high);
 
-                    //v0 = vmulq_bf16( v0, vkappa );
-                    //v1 = vmulq_bf16( v1, vkappa );
-                    //v2 = vmulq_bf16( v2, vkappa );
-                    //v3 = vmulq_bf16( v3, vkappa );
-                    //v4 = vmulq_bf16( v4, vkappa );
-                    //v5 = vmulq_bf16( v5, vkappa );
-                    //v6 = vmulq_bf16( v6, vkappa );
-                    //v7 = vmulq_bf16( v7, vkappa );
-                    //v8 = vmulq_bf16( v8, vkappa );
-                    //v9 = vmulq_bf16( v9, vkappa );
-                    //v10 = vmulq_bf16( v10, vkappa );
-                    //v11 = vmulq_bf16( v11, vkappa );
-
                     // In-register transpose
                     // 
                     // Column 0-7
@@ -543,8 +530,15 @@ void bli_bpackm_armv8a_int_12x16
                     hv0 = vld1_lane_bf16( a_loc + inca * 11, hv0, 3);
 
                     // Scale by kappa
-                    v0  = vmulq_bf16( v0,  vkappa );
-                    hv0 = vmul_bf16( hv0, hvkappa );
+                    float32x4_t v0_low  = (float32x4_t)vcvtq_low_f32_bf16( v0);
+                    float32x4_t v0_high = (float32x4_t)vcvtq_high_f32_bf16(v0);
+                    float32x4_t hv0_low = (float32x4_t)vcvt_f32_bf16( hv0);
+                    v0_low  = vmulq_f32( v0_low,  vkappa );
+                    v0_high = vmulq_f32( v0_high, vkappa );
+                    hv0_low = vmulq_f32( hv0_low, vkappa );
+                    v0  = vcvtq_low_bf16_f32(v0_low);
+                    v0  = vcvtq_high_bf16_f32(v0, v0_high);
+                    hv0 = vcvt_bf16_f32(hv0_low);
 
                     vst1q_bf16( p_loc + 0,  v0 );
                     vst1_bf16 ( p_loc + 8, hv0 );
@@ -745,7 +739,7 @@ void bli_bpackm_armv8a_int_12x16
         } // end of unitk
         else // if ( !unitk )
         {
-            bfloat16x8_t vkappa = vld1q_dup_bf16( kappa );
+            float32x4_t vkappa = vcvt_f32_bf16(vdup_n_bf16(*(bfloat16_t*)kappa));
 
             if ( inca == 1 )           
             {
@@ -758,8 +752,21 @@ void bli_bpackm_armv8a_int_12x16
                     bfloat16x8_t v1 = vld1q_bf16( a_loc + 8 );
 
                     // Scale by kappa
-                    v0 = vmulq_bf16( v0, vkappa );
-                    v1 = vmulq_bf16( v1, vkappa );
+                    // v0 = vmulq_bf16( v0, vkappa );
+                    // v1 = vmulq_bf16( v1, vkappa );
+
+                    float32x4_t v0_low  = (float32x4_t)vcvtq_low_f32_bf16( v0);
+                    float32x4_t v0_high = (float32x4_t)vcvtq_high_f32_bf16(v0);
+                    float32x4_t v1_low  = (float32x4_t)vcvtq_low_f32_bf16( v1);
+                    float32x4_t v1_high = (float32x4_t)vcvtq_high_f32_bf16(v1);
+                    v0_low  = vmulq_f32( v0_low,  vkappa );
+                    v0_high = vmulq_f32( v0_high, vkappa );
+                    v1_low  = vmulq_f32( v1_low,  vkappa );
+                    v1_high = vmulq_f32( v1_high, vkappa );
+                    v0  = vcvtq_low_bf16_f32(v0_low);
+                    v0  = vcvtq_high_bf16_f32(v0, v0_high);
+                    v1  = vcvtq_low_bf16_f32(v1_low);
+                    v1  = vcvtq_high_bf16_f32(v1, v1_high);
 
                     vst1q_bf16( p_loc + 0, v0 );
                     vst1q_bf16( p_loc + 8, v1 );
@@ -823,23 +830,102 @@ void bli_bpackm_armv8a_int_12x16
                     v14 = vld1q_bf16( a_loc + inca * 14 );
                     v15 = vld1q_bf16( a_loc + inca * 15 );
 
-                    // Scale by kappa
-                    v0 = vmulq_bf16( v0, vkappa );
-                    v1 = vmulq_bf16( v1, vkappa );
-                    v2 = vmulq_bf16( v2, vkappa );
-                    v3 = vmulq_bf16( v3, vkappa );
-                    v4 = vmulq_bf16( v4, vkappa );
-                    v5 = vmulq_bf16( v5, vkappa );
-                    v6 = vmulq_bf16( v6, vkappa );
-                    v7 = vmulq_bf16( v7, vkappa );
-                    v8 = vmulq_bf16( v8, vkappa );
-                    v9 = vmulq_bf16( v9, vkappa );
-                    v10 = vmulq_bf16( v10, vkappa );
-                    v11 = vmulq_bf16( v11, vkappa );
-                    v12 = vmulq_bf16( v12, vkappa );
-                    v13 = vmulq_bf16( v13, vkappa );
-                    v14 = vmulq_bf16( v14, vkappa );
-                    v15 = vmulq_bf16( v15, vkappa );
+                    float32x4_t v0_low   = (float32x4_t)vcvtq_low_f32_bf16(  v0);
+                    float32x4_t v0_high  = (float32x4_t)vcvtq_high_f32_bf16( v0);
+                    float32x4_t v1_low   = (float32x4_t)vcvtq_low_f32_bf16(  v1);
+                    float32x4_t v1_high  = (float32x4_t)vcvtq_high_f32_bf16( v1);
+                    float32x4_t v2_low   = (float32x4_t)vcvtq_low_f32_bf16(  v2);
+                    float32x4_t v2_high  = (float32x4_t)vcvtq_high_f32_bf16( v2);
+                    float32x4_t v3_low   = (float32x4_t)vcvtq_low_f32_bf16(  v3);
+                    float32x4_t v3_high  = (float32x4_t)vcvtq_high_f32_bf16( v3);
+                    float32x4_t v4_low   = (float32x4_t)vcvtq_low_f32_bf16(  v4);
+                    float32x4_t v4_high  = (float32x4_t)vcvtq_high_f32_bf16( v4);
+                    float32x4_t v5_low   = (float32x4_t)vcvtq_low_f32_bf16(  v5);
+                    float32x4_t v5_high  = (float32x4_t)vcvtq_high_f32_bf16( v5);
+                    float32x4_t v6_low   = (float32x4_t)vcvtq_low_f32_bf16(  v6);
+                    float32x4_t v6_high  = (float32x4_t)vcvtq_high_f32_bf16( v6);
+                    float32x4_t v7_low   = (float32x4_t)vcvtq_low_f32_bf16(  v7);
+                    float32x4_t v7_high  = (float32x4_t)vcvtq_high_f32_bf16( v7);
+                    float32x4_t v8_low   = (float32x4_t)vcvtq_low_f32_bf16(  v8);
+                    float32x4_t v8_high  = (float32x4_t)vcvtq_high_f32_bf16( v8);
+                    float32x4_t v9_low   = (float32x4_t)vcvtq_low_f32_bf16(  v9);
+                    float32x4_t v9_high  = (float32x4_t)vcvtq_high_f32_bf16( v9);
+                    float32x4_t v10_low  = (float32x4_t)vcvtq_low_f32_bf16(  v10);
+                    float32x4_t v10_high = (float32x4_t)vcvtq_high_f32_bf16( v10);
+                    float32x4_t v11_low  = (float32x4_t)vcvtq_low_f32_bf16(  v11);
+                    float32x4_t v11_high = (float32x4_t)vcvtq_high_f32_bf16( v11);
+                    float32x4_t v12_low  = (float32x4_t)vcvtq_low_f32_bf16(  v12);
+                    float32x4_t v12_high = (float32x4_t)vcvtq_high_f32_bf16( v12);
+                    float32x4_t v13_low  = (float32x4_t)vcvtq_low_f32_bf16(  v13);
+                    float32x4_t v13_high = (float32x4_t)vcvtq_high_f32_bf16( v13);
+                    float32x4_t v14_low  = (float32x4_t)vcvtq_low_f32_bf16(  v14);
+                    float32x4_t v14_high = (float32x4_t)vcvtq_high_f32_bf16( v14);
+                    float32x4_t v15_low  = (float32x4_t)vcvtq_low_f32_bf16(  v15);
+                    float32x4_t v15_high = (float32x4_t)vcvtq_high_f32_bf16( v15);
+                    v0_low   = vmulq_f32( v0_low,  vkappa );
+                    v0_high  = vmulq_f32( v0_high, vkappa );
+                    v1_low   = vmulq_f32( v1_low,  vkappa );
+                    v1_high  = vmulq_f32( v1_high, vkappa );
+                    v2_low   = vmulq_f32( v2_low,  vkappa );
+                    v2_high  = vmulq_f32( v2_high, vkappa );
+                    v3_low   = vmulq_f32( v3_low,  vkappa );
+                    v3_high  = vmulq_f32( v3_high, vkappa );
+                    v4_low   = vmulq_f32( v4_low,  vkappa );
+                    v4_high  = vmulq_f32( v4_high, vkappa );
+                    v5_low   = vmulq_f32( v5_low,  vkappa );
+                    v5_high  = vmulq_f32( v5_high, vkappa );
+                    v6_low   = vmulq_f32( v6_low,  vkappa );
+                    v6_high  = vmulq_f32( v6_high, vkappa );
+                    v7_low   = vmulq_f32( v7_low,  vkappa );
+                    v7_high  = vmulq_f32( v7_high, vkappa );
+                    v8_low   = vmulq_f32( v8_low,  vkappa );
+                    v8_high  = vmulq_f32( v8_high, vkappa );
+                    v9_low   = vmulq_f32( v9_low,  vkappa );
+                    v9_high  = vmulq_f32( v9_high, vkappa );
+                    v10_low  = vmulq_f32( v10_low,  vkappa );
+                    v10_high = vmulq_f32( v10_high, vkappa );
+                    v11_low  = vmulq_f32( v11_low,  vkappa );
+                    v11_high = vmulq_f32( v11_high, vkappa );
+                    v12_low  = vmulq_f32( v12_low,  vkappa );
+                    v12_high = vmulq_f32( v12_high, vkappa );
+                    v13_low  = vmulq_f32( v13_low,  vkappa );
+                    v13_high = vmulq_f32( v13_high, vkappa );
+                    v14_low  = vmulq_f32( v14_low,  vkappa );
+                    v14_high = vmulq_f32( v14_high, vkappa );
+                    v15_low  = vmulq_f32( v15_low,  vkappa );
+                    v15_high = vmulq_f32( v15_high, vkappa );
+                    v0  = vcvtq_low_bf16_f32(v0_low);
+                    v0  = vcvtq_high_bf16_f32(v0, v0_high);
+                    v1  = vcvtq_low_bf16_f32(v1_low);
+                    v1  = vcvtq_high_bf16_f32(v1, v1_high);
+                    v2  = vcvtq_low_bf16_f32(v2_low);
+                    v2  = vcvtq_high_bf16_f32(v2, v2_high);
+                    v3  = vcvtq_low_bf16_f32(v3_low);
+                    v3  = vcvtq_high_bf16_f32(v3, v3_high);
+                    v4  = vcvtq_low_bf16_f32(v4_low);
+                    v4  = vcvtq_high_bf16_f32(v4, v4_high);
+                    v5  = vcvtq_low_bf16_f32(v5_low);
+                    v5  = vcvtq_high_bf16_f32(v5, v5_high);
+                    v6  = vcvtq_low_bf16_f32(v6_low);
+                    v6  = vcvtq_high_bf16_f32(v6, v6_high);
+                    v7  = vcvtq_low_bf16_f32(v7_low);
+                    v7  = vcvtq_high_bf16_f32(v7, v7_high);
+                    v8  = vcvtq_low_bf16_f32(v8_low);
+                    v8  = vcvtq_high_bf16_f32(v8, v8_high);
+                    v9  = vcvtq_low_bf16_f32(v9_low);
+                    v9  = vcvtq_high_bf16_f32(v9, v9_high);
+                    v10 = vcvtq_low_bf16_f32(v10_low);
+                    v10 = vcvtq_high_bf16_f32(v10, v10_high);
+                    v11 = vcvtq_low_bf16_f32(v11_low);
+                    v11 = vcvtq_high_bf16_f32(v11, v11_high);
+                    v12 = vcvtq_low_bf16_f32(v12_low);
+                    v12 = vcvtq_high_bf16_f32(v12, v12_high);
+                    v13 = vcvtq_low_bf16_f32(v13_low);
+                    v13 = vcvtq_high_bf16_f32(v13, v13_high);
+                    v14 = vcvtq_low_bf16_f32(v14_low);
+                    v14 = vcvtq_high_bf16_f32(v14, v14_high);
+                    v15 = vcvtq_low_bf16_f32(v15_low);
+                    v15 = vcvtq_high_bf16_f32(v15, v15_high);
 
                     // In-register transpose.
                     //
@@ -948,8 +1034,20 @@ void bli_bpackm_armv8a_int_12x16
                     v1 = vld1q_lane_bf16( a_loc + inca * 15, v1, 7 );
 
                     // Scale by kappa
-                    v0 = vmulq_bf16( v0, vkappa );
-                    v1 = vmulq_bf16( v1, vkappa );
+                    // v0 = vmulq_bf16( v0, vkappa );
+                    // v1 = vmulq_bf16( v1, vkappa );
+                    float32x4_t v0_low  = (float32x4_t)vcvtq_low_f32_bf16( v0);
+                    float32x4_t v0_high = (float32x4_t)vcvtq_high_f32_bf16(v0);
+                    float32x4_t v1_low  = (float32x4_t)vcvtq_low_f32_bf16( v1);
+                    float32x4_t v1_high = (float32x4_t)vcvtq_high_f32_bf16(v1);
+                    v0_low  = vmulq_f32( v0_low,  vkappa );
+                    v0_high = vmulq_f32( v0_high, vkappa );
+                    v1_low  = vmulq_f32( v1_low,  vkappa );
+                    v1_high = vmulq_f32( v1_high, vkappa );
+                    v0  = vcvtq_low_bf16_f32(v0_low);
+                    v0  = vcvtq_high_bf16_f32(v0, v0_high);
+                    v1  = vcvtq_low_bf16_f32(v1_low);
+                    v1  = vcvtq_high_bf16_f32(v1, v1_high);
 
                     vst1q_bf16( p_loc + 0,  v0 );
                     vst1q_bf16( p_loc + 8,  v1 );
