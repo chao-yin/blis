@@ -51,10 +51,13 @@ void bli_cntx_init_firestorm( cntx_t* cntx )
 	  // level-3
 	  BLIS_GEMM_UKR, BLIS_FLOAT,  bli_sgemm_armv8a_asm_12x8r,
 	  BLIS_GEMM_UKR, BLIS_DOUBLE, bli_dgemm_armv8a_asm_8x6r,
+      // TODO: add half percision kernels later
 
 	  // packm
 	  BLIS_PACKM_KER, BLIS_FLOAT,  bli_spackm_armv8a_int_8x12,
 	  BLIS_PACKM_KER, BLIS_DOUBLE, bli_dpackm_armv8a_int_6x8,
+      BLIS_PACKM_KER, BLIS_FP16,   bli_hpackm_armv8a_int_12x16,
+      BLIS_PACKM_KER, BLIS_BF16,   bli_bpackm_armv8a_int_12x16,
 
 	  // gemmsup
 	  BLIS_GEMMSUP_RRR_UKR, BLIS_DOUBLE, bli_dgemmsup_rv_armv8a_asm_6x8m,
